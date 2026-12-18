@@ -33,7 +33,7 @@ extern bool g_menuOpen;
 bool g_vsync = false;
 bool g_streamProof = false;  
 int  g_fpsCap = 0;
-int  g_menuKeyVk = VK_DELETE;  
+int  g_menuKeyVk = VK_RSHIFT;
 Overlay::Overlay(const OverlayConfig& cfg) : m_cfg(cfg)
 {
     s_instance = this;

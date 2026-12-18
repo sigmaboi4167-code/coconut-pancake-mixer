@@ -9,6 +9,8 @@
 
 #include "memory.h"
 #include "offsets.h"
+#include "native_chams.h"
+#include "mesh/mesh_chams.h"
 
 namespace
 {
@@ -92,13 +94,15 @@ namespace
         e.character = character.address;
         e.has_character = true;
 
-        const rbx::instance humanoid = rbx::find_child(character, "Humanoid");
+        const rbx::instance humanoid = rbx::find_child_of_class(character, "Humanoid");
         if (!humanoid)
             return false;
 
         e.humanoid = humanoid.address;
 
         const rbx::instance root = find_root_part(character, humanoid);
+        if (!root)
+            return false;
 
         e.health = mem.read<float>(humanoid.address + off::humanoid::health);
         e.max_health = mem.read<float>(humanoid.address + off::humanoid::max_health);
@@ -112,23 +116,48 @@ namespace
             if (head)
                 e.head = rbx::get_part_position(head);
 
-            rbx::instance torso = rbx::find_child(character, "UpperTorso");
-            if (!torso)
-                torso = rbx::find_child(character, "Torso");
-            if (torso)
-                e.torso = rbx::get_part_position(torso);
+            rbx::instance upper_torso = rbx::find_child(character, "UpperTorso");
+            e.is_r15 = upper_torso.address != 0;
 
-            rbx::instance leg_l = rbx::find_child(character, "LeftLowerLeg");
-            if (!leg_l)
-                leg_l = rbx::find_child(character, "Left Leg");
-            if (leg_l)
-                e.leg_left = rbx::get_part_position(leg_l);
+            if (e.is_r15)
+            {
+                e.upper_torso = rbx::get_part_position(upper_torso);
+                e.torso = e.upper_torso;
 
-            rbx::instance leg_r = rbx::find_child(character, "RightLowerLeg");
-            if (!leg_r)
-                leg_r = rbx::find_child(character, "Right Leg");
-            if (leg_r)
-                e.leg_right = rbx::get_part_position(leg_r);
+                auto fc = [&](const char* n) -> rbx::vector3 {
+                    rbx::instance p = rbx::find_child(character, n);
+                    return p ? rbx::get_part_position(p) : rbx::vector3{};
+                };
+                e.lower_torso     = fc("LowerTorso");
+                e.left_upper_arm  = fc("LeftUpperArm");
+                e.left_lower_arm  = fc("LeftLowerArm");
+                e.left_hand       = fc("LeftHand");
+                e.right_upper_arm = fc("RightUpperArm");
+                e.right_lower_arm = fc("RightLowerArm");
+                e.right_hand      = fc("RightHand");
+                e.left_upper_leg  = fc("LeftUpperLeg");
+                e.left_lower_leg  = fc("LeftLowerLeg");
+                e.left_foot       = fc("LeftFoot");
+                e.right_upper_leg = fc("RightUpperLeg");
+                e.right_lower_leg = fc("RightLowerLeg");
+                e.right_foot      = fc("RightFoot");
+                e.leg_left  = e.left_lower_leg;
+                e.leg_right = e.right_lower_leg;
+            }
+            else
+            {
+                rbx::instance torso = rbx::find_child(character, "Torso");
+                if (torso)
+                    e.torso = rbx::get_part_position(torso);
+
+                rbx::instance leg_l = rbx::find_child(character, "Left Leg");
+                if (leg_l)
+                    e.leg_left = rbx::get_part_position(leg_l);
+
+                rbx::instance leg_r = rbx::find_child(character, "Right Leg");
+                if (leg_r)
+                    e.leg_right = rbx::get_part_position(leg_r);
+            }
 
             e.has_parts = (e.head.x != 0.0f || e.head.y != 0.0f || e.head.z != 0.0f);
         }
@@ -154,15 +183,21 @@ namespace
             return;
         }
 
-        const std::uint64_t fake = mem.read<std::uint64_t>(mem.base() + off::fake_datamodel::pointer);
+        const std::uint64_t base = mem.base();
+        const std::uint64_t fake_addr = base + off::fake_datamodel::pointer;
+        const std::uint64_t fake = mem.read<std::uint64_t>(fake_addr);
         const std::uint64_t datamodel = valid_addr(fake)
             ? mem.read<std::uint64_t>(fake + off::fake_datamodel::real_datamodel)
             : 0;
 
         if (!valid_addr(datamodel))
         {
-            mem.detach();
-            snap->status = "process found, datamodel not ready";
+            char buf[256];
+            snprintf(buf, sizeof(buf),
+                "dm not ready | base=0x%llX fake_addr=0x%llX fake=0x%llX dm=0x%llX",
+                (unsigned long long)base, (unsigned long long)fake_addr,
+                (unsigned long long)fake, (unsigned long long)datamodel);
+            snap->status = buf;
             publish(std::move(snap));
             return;
         }
@@ -170,7 +205,7 @@ namespace
         snap->datamodel = datamodel;
 
         {
-            const rbx::instance workspace = rbx::find_child(rbx::instance{ datamodel }, "Workspace");
+            const rbx::instance workspace = rbx::find_child_of_class(rbx::instance{ datamodel }, "Workspace");
             if (workspace)
             {
                 snap->workspace = workspace.address;
@@ -196,10 +231,14 @@ namespace
             }
         }
 
-        const rbx::instance players = rbx::find_child(rbx::instance{ datamodel }, "Players");
+        const rbx::instance players = rbx::find_child_of_class(rbx::instance{ datamodel }, "Players");
         if (!players)
         {
-            snap->status = "datamodel up, no Players service";
+            // diagnostic: show the datamodel name and first children so a wrong offset or a non-game datamodel is obvious
+            const auto kids = rbx::get_children(rbx::instance{ datamodel });
+            std::string seen;
+            for (std::size_t i = 0; i < kids.size() && i < 8; ++i) seen += rbx::get_name(kids[i]) + "/" + rbx::get_class_name(kids[i]) + ",";
+            snap->status = "datamodel up, no Players service (dm=\"" + rbx::get_name(rbx::instance{ datamodel }) + "\" children=" + std::to_string(kids.size()) + ": " + seen + ")";
             publish(std::move(snap));
             return;
         }
@@ -270,7 +309,9 @@ namespace
     {
         while (running.load(std::memory_order_relaxed))
         {
-            tick();
+            __try { tick(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { native_chams::tick(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { mesh_chams::tick(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
 
