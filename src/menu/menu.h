@@ -13,6 +13,14 @@
 #include "../features/visuals/box.h"
 #include "../features/visuals/health.h"
 #include "../features/visuals/name.h"
+#include "../features/visuals/tracer.h"
+#include "../features/visuals/headdot.h"
+#include "../features/visuals/skeleton.h"
+#include "../features/visuals/glow.h"
+#include "../features/visuals/fov_circle.h"
+#include "../features/misc.h"
+#include "../features/native_chams.h"
+#include "../features/mesh/mesh_chams.h"
 #include <cstdio>
 #include <cctype>
 #include <string>
@@ -275,6 +283,15 @@ namespace Menu {
 
             if (g_boxStyle == 1)
                 visuals::box::draw_corner(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
+            else if (g_boxStyle == 2)
+            {
+                visuals::glow::draw(dl, mn.x, mn.y, mx.x, mx.y, box_col, 4.0f, 5);
+            }
+            else if (g_boxStyle == 3)
+            {
+                visuals::glow::draw_filled(dl, mn.x, mn.y, mx.x, mx.y, box_col, 0.10f);
+                visuals::box::draw(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
+            }
             else
                 visuals::box::draw(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
 
@@ -293,6 +310,13 @@ namespace Menu {
                 visuals::text::below(dl, mn.x, mx.y, mx.x, dist_buf, g_espDistanceColor);
             }
         }
+
+        Tracer::Draw(dl, sw, sh);
+        HeadDot::Draw(dl, sw, sh);
+        Skeleton::Draw(dl, sw, sh);
+        visuals::fov_circle::draw(dl, sw, sh);
+
+        mesh_chams::render(dl, sw, sh);
     }
 
     inline void RenderMenu(bool open)
@@ -410,6 +434,13 @@ namespace Menu {
                 f << "esp_name_col " << (int)(g_espNameColor & 0x00FFFFFFu) << "\n";
                 f << "esp_dist_col " << (int)(g_espDistanceColor & 0x00FFFFFFu) << "\n";
                 f << "esp_hp_col " << (int)(g_espHealthColor & 0x00FFFFFFu) << "\n";
+                f << "chams " << (native_chams::g_enabled ? 1 : 0) << "\n";
+                f << "chams_mode " << native_chams::g_shader_mode << "\n";
+                f << "chams_glow " << (native_chams::g_glow_enabled ? 1 : 0) << "\n";
+                f << "chams_fill_r " << (int)(native_chams::g_fill_color[0] * 255.0f) << "\n";
+                f << "chams_fill_g " << (int)(native_chams::g_fill_color[1] * 255.0f) << "\n";
+                f << "chams_fill_b " << (int)(native_chams::g_fill_color[2] * 255.0f) << "\n";
+                f << "chams_fill_a " << (int)(native_chams::g_fill_color[3] * 255.0f) << "\n";
                 snprintf(cfgToastBody, sizeof(cfgToastBody), "%s.ini", n.c_str());
                 cfgToastT = 2.2f;
             };
@@ -796,7 +827,7 @@ namespace Menu {
                                     g_aimKey = vk_to_imgui_key(v);
                                     aim::set_key(v);
                                 }
-                                else if (k == "aim_method") { int v; f >> v; g_aimMethod = (v == 1) ? 1 : 0; }
+                                else if (k == "aim_method") { int v; f >> v; g_aimMethod = (v >= 0 && v <= 4) ? v : 0; }
                                 else if (k == "aim_hitbox") { int v; f >> v; g_aimHitbox = (v >= 0 && v <= 3) ? v : 0; }
                                 else if (k == "aim_smooth")
                                 {
@@ -819,6 +850,13 @@ namespace Menu {
                                 else if (k == "esp_name_col") { int v; f >> v; g_espNameColor = IM_COL32((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, 255); }
                                 else if (k == "esp_dist_col") { int v; f >> v; g_espDistanceColor = IM_COL32((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, 255); }
                                 else if (k == "esp_hp_col") { int v; f >> v; g_espHealthColor = IM_COL32((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, 255); }
+                                else if (k == "chams") { int v; f >> v; native_chams::g_enabled = v != 0; }
+                                else if (k == "chams_mode") { int v; f >> v; native_chams::g_shader_mode = std::clamp(v, 0, 8); }
+                                else if (k == "chams_glow") { int v; f >> v; native_chams::g_glow_enabled = v != 0; }
+                                else if (k == "chams_fill_r") { int v; f >> v; native_chams::g_fill_color[0] = std::clamp(v, 0, 255) / 255.0f; }
+                                else if (k == "chams_fill_g") { int v; f >> v; native_chams::g_fill_color[1] = std::clamp(v, 0, 255) / 255.0f; }
+                                else if (k == "chams_fill_b") { int v; f >> v; native_chams::g_fill_color[2] = std::clamp(v, 0, 255) / 255.0f; }
+                                else if (k == "chams_fill_a") { int v; f >> v; native_chams::g_fill_color[3] = std::clamp(v, 0, 255) / 255.0f; }
                                 else { std::string skip; std::getline(f, skip); }
                             }
                         };

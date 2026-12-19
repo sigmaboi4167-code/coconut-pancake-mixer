@@ -6,18 +6,23 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <thread>
 
 #include "../menu/imgui/imgui.h"
 #include "cache.h"
 #include "memory.h"
 #include "offsets.h"
+#include "aim_log.h"
+#include "viewport_aim.h"
+#include "wraith_aim.h"
+#include "raycast_aim.h"
 
 namespace
 {
     std::atomic<bool> g_enabled{ false };
     std::atomic<bool> g_running{ false };
-    std::atomic<int> g_key{ 0 };
+    std::atomic<int> g_key{ VK_RBUTTON };
     std::atomic<int> g_method{ 0 };
     std::atomic<int> g_hitbox{ 0 };
     std::atomic<int> g_mode{ 1 };   
@@ -220,16 +225,18 @@ namespace
         const float tau = std::max(0.01f, smooth * 0.02f);
         const float alpha = 1.0f - std::expf(-dt / tau);
 
-        if (g_method.load(std::memory_order_relaxed) == 1)
+        const int meth = g_method.load(std::memory_order_relaxed);
+        if (meth == 1)
         {
             const float sx = (float)GetSystemMetrics(SM_CXSCREEN) / vw;
             const float sy = (float)GetSystemMetrics(SM_CYSCREEN) / vh;
             apply_mouse(ImVec2(best_screen.x * sx, best_screen.y * sy), alpha);
         }
-        else
+        else if (meth == 0)
         {
             apply_memory(snap.camera, point, alpha);
         }
+        // methods 2/3/4 handled below in run()
     }
 
     void run()
@@ -265,8 +272,42 @@ namespace
 
             want = want && g_enabled.load(std::memory_order_relaxed) && focused;
 
-            if (want)
+            const int meth = g_method.load(std::memory_order_relaxed);
+
+            static int s_dbg_meth = -1;
+            static int s_dbg_tick = 0;
+            if (meth != s_dbg_meth) {
+                aim_log::log("[aim] method changed: %d -> %d  want=%d\n", s_dbg_meth, meth, (int)want);
+                s_dbg_meth = meth;
+            }
+
+            if (want && meth >= 2)
             {
+                const auto snap = cache::get();
+                if (snap && snap->ready)
+                {
+                    const float fov_px = g_fov.load(std::memory_order_relaxed);
+                    if (++s_dbg_tick % 500 == 1)
+                        aim_log::log("[aim] tick meth=%d fov=%.0f players=%zu cam=0x%llX\n",
+                            meth, fov_px, snap->players.size(), (unsigned long long)snap->camera);
+                    if (meth == 2)
+                        viewport_aim::tick(*snap, fov_px);
+                    else if (meth == 3)
+                        raycast_aim::tick(*snap, fov_px);
+                    else if (meth == 4)
+                        wraith_aim::tick(*snap, fov_px);
+                }
+                if (meth != 2) viewport_aim::clear();
+                if (meth != 3) raycast_aim::idle();
+                if (meth != 4) wraith_aim::idle();
+                s_have_angles = false;
+            }
+            else if (want)
+            {
+                viewport_aim::clear();
+                raycast_aim::idle();
+                wraith_aim::idle();
+
                 const auto snap = cache::get();
                 if (snap && snap->ready)
                     tick(*snap);
@@ -274,6 +315,9 @@ namespace
             else
             {
                 s_have_angles = false;
+                viewport_aim::clear();
+                raycast_aim::idle();
+                wraith_aim::idle();
             }
 
             if (want)
@@ -291,6 +335,8 @@ namespace aim
         if (g_running.exchange(true))
             return;
 
+        aim_log::open();
+        aim_log::log("[aim] started\n");
         worker = std::thread(run);
     }
 
@@ -301,6 +347,10 @@ namespace aim
 
         if (worker.joinable())
             worker.join();
+
+        viewport_aim::shutdown();
+        wraith_aim::shutdown();
+        raycast_aim::shutdown();
     }
 
     void set_enabled(bool on) { g_enabled.store(on, std::memory_order_relaxed); }
@@ -309,7 +359,7 @@ namespace aim
     void set_key(int vk) { g_key.store(vk, std::memory_order_relaxed); }
     int key() { return g_key.load(std::memory_order_relaxed); }
 
-    void set_method(int m) { g_method.store(std::clamp(m, 0, 1), std::memory_order_relaxed); }
+    void set_method(int m) { g_method.store(std::clamp(m, 0, 4), std::memory_order_relaxed); }
     int method() { return g_method.load(std::memory_order_relaxed); }
 
     void set_hitbox(int h) { g_hitbox.store(std::clamp(h, 0, 3), std::memory_order_relaxed); }

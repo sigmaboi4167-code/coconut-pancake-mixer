@@ -24,6 +24,22 @@ namespace cache
         rbx::vector3 torso{};
         rbx::vector3 leg_left{};
         rbx::vector3 leg_right{};
+        // R15 extra bones for skeleton
+        rbx::vector3 upper_torso{};
+        rbx::vector3 lower_torso{};
+        rbx::vector3 left_upper_arm{};
+        rbx::vector3 left_lower_arm{};
+        rbx::vector3 left_hand{};
+        rbx::vector3 right_upper_arm{};
+        rbx::vector3 right_lower_arm{};
+        rbx::vector3 right_hand{};
+        rbx::vector3 left_upper_leg{};
+        rbx::vector3 left_lower_leg{};
+        rbx::vector3 left_foot{};
+        rbx::vector3 right_upper_leg{};
+        rbx::vector3 right_lower_leg{};
+        rbx::vector3 right_foot{};
+        bool is_r15{ false };
         bool has_parts{ false };
         float health{ 0.0f };
         float max_health{ 0.0f };

@@ -121,7 +121,7 @@ namespace
         std::uint64_t parent = 0;
         if (valid_addr(workspace))
         {
-            const rbx::instance cam = rbx::find_child(rbx::instance{ workspace }, "Camera");
+            const rbx::instance cam = rbx::find_child_of_class(rbx::instance{ workspace }, "Camera");
             if (cam)
                 parent = cam.address;
         }

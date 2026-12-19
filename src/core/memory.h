@@ -24,6 +24,7 @@ public:
 
     std::uint32_t pid() const { return pid_; }
     std::uint64_t base() const { return base_; }
+    HANDLE handle() const { return handle_; }
 
     bool read_raw(std::uint64_t address, void* dst, std::size_t size) const;
     bool write_raw(std::uint64_t address, const void* src, std::size_t size) const;
@@ -41,6 +42,34 @@ public:
     bool write(std::uint64_t address, const T& value) const
     {
         return write_raw(address, &value, sizeof(T));
+    }
+
+    std::uintptr_t alloc_remote(std::size_t size, DWORD prot) const
+    {
+        if (!handle_) return 0;
+        return (std::uintptr_t)VirtualAllocEx(handle_, nullptr, size, MEM_COMMIT | MEM_RESERVE, prot);
+    }
+
+    void free_remote(std::uintptr_t addr) const
+    {
+        if (handle_ && addr)
+            VirtualFreeEx(handle_, (void*)addr, 0, MEM_RELEASE);
+    }
+
+    bool protect_remote(std::uintptr_t addr, std::size_t size, DWORD prot, DWORD* old) const
+    {
+        if (!handle_) return false;
+        DWORD tmp = 0;
+        BOOL ok = VirtualProtectEx(handle_, (void*)addr, size, prot, old ? old : &tmp);
+        return ok != 0;
+    }
+
+    bool is_valid(std::uint64_t addr) const
+    {
+        if (!handle_ || !addr) return false;
+        MEMORY_BASIC_INFORMATION mbi{};
+        return VirtualQueryEx(handle_, (void*)(std::uintptr_t)addr, &mbi, sizeof(mbi))
+            && mbi.State == MEM_COMMIT;
     }
 
 private:

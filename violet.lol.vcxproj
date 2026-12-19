@@ -13,7 +13,7 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <ProjectGuid>{4E2A7C31-9D5B-4B2E-9A61-7C3F5D0B8A14}</ProjectGuid>
-    <RootNamespace>monarchext</RootNamespace>
+    <RootNamespace>violetlol</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -41,7 +41,7 @@
   <PropertyGroup>
     <OutDir>$(ProjectDir)build\</OutDir>
     <IntDir>$(ProjectDir)build\obj\</IntDir>
-    <TargetName>monarch-ext</TargetName>
+    <TargetName>violet.lol</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -93,6 +93,9 @@
     <ClCompile Include="src\menu\imgui\imgui_widgets.cpp" />
     <ClCompile Include="src\menu\imgui\imgui_impl_dx11.cpp" />
     <ClCompile Include="src\menu\imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="src\features\mesh\mesh_cache.cpp" />
+    <ClCompile Include="src\features\mesh\mesh_dx_shader.cpp" />
+    <ClCompile Include="src\features\mesh\mesh_chams.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\app\main.cpp" />
@@ -119,6 +122,11 @@
   </ItemGroup>
   <ItemGroup>
     <MASM Include="src\core\rax.asm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="src\menu\violet\assets.rc" />
+    <ClInclude Include="src\menu\violet.h" />
+    <ClInclude Include="src\menu\violet\assets.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

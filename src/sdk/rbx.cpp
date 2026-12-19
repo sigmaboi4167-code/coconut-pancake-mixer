@@ -48,7 +48,8 @@ namespace rbx
         if (!valid_addr(container))
             return {};
 
-        return mem.read_string(container);
+        // Roblox NameContainer: std::string lives at +0x8 inside the structure
+        return mem.read_string(container + 0x8);
     }
 
     instance find_child(instance parent, std::string_view name)
@@ -56,6 +57,34 @@ namespace rbx
         for (const instance& child : get_children(parent))
         {
             if (get_name(child) == name)
+                return child;
+        }
+
+        return {};
+    }
+
+    std::string get_class_name(instance node)
+    {
+        if (!node)
+            return {};
+
+        const std::uint64_t descriptor = mem.read<std::uint64_t>(node.address + off::instance::class_descriptor);
+        if (!valid_addr(descriptor))
+            return {};
+
+        const std::uint64_t container = mem.read<std::uint64_t>(descriptor + off::instance::class_name);
+        if (!valid_addr(container))
+            return {};
+
+        return mem.read_string(container);
+    }
+
+    // games can rename services/instances; ClassName can't be changed by scripts
+    instance find_child_of_class(instance parent, std::string_view class_name)
+    {
+        for (const instance& child : get_children(parent))
+        {
+            if (get_class_name(child) == class_name)
                 return child;
         }
 

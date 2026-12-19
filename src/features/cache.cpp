@@ -65,7 +65,7 @@ namespace
             ++parts;
         }
 
-        if (parts < 3)
+        if (parts < 1)
             return;
 
         const float dx = mx.x - mn.x;

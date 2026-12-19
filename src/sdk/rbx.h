@@ -25,6 +25,8 @@ namespace rbx
     std::vector<instance> get_children(instance node);
     instance find_child(instance parent, std::string_view name);
     std::string get_name(instance node);
+    std::string get_class_name(instance node);
+    instance find_child_of_class(instance parent, std::string_view class_name);
 
     instance get_primitive_owner(instance part);
     vector3 get_part_position(instance part);

@@ -154,7 +154,7 @@ std::string process_memory::read_string(std::uint64_t address) const
     const std::uint64_t size = read<std::uint64_t>(address + 0x10);
     const std::uint64_t capacity = read<std::uint64_t>(address + 0x18);
 
-    if (size == 0 || size > 256)
+    if (size == 0 || size > 256 || capacity > 0x100000)
         return {};
 
     if (capacity > 15 && valid_addr(buffer))
